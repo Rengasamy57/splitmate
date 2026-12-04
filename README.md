@@ -2,7 +2,7 @@
 
 I am building this app to split shared expenses with friends and see who owes whom. It is a small React app that saves everything in the browser, so there is no login and no backend.
 
-Day 1 does one thing: create a group with a name and the people in it. Groups are saved in LocalStorage, so they stay after a refresh. Day 2 adds expenses: open a group, add an expense with a description, amount and who paid, and see it split equally between all members, with the expense list and total spent.
+Day 1 does one thing: create a group with a name and the people in it. Groups are saved in LocalStorage, so they stay after a refresh. Day 2 adds expenses: open a group, add an expense with a description, amount and who paid, and see it split equally between all members, with the expense list and total spent. Day 3 adds custom split: pick Equal or Custom when adding an expense, type each person's share, and the shares must add up to the total.
 
 ## How to run
 
@@ -30,7 +30,8 @@ React, Vite, TypeScript, Tailwind CSS, LocalStorage.
 - Expense list with paid-by, date and per-person share
 - Empty state when there are no groups or no expenses yet
 - Amounts must be more than 0, and the payer must be a group member
+- Custom split: choose Equal or Custom per expense, type each person's share, and the shares must add up to the total before it saves
 
 ## What comes next
 
-Day 3: custom split. Then totals, who owes whom, settlement, and edit and delete.
+Day 4: totals per person. Then who owes whom, settlement, and edit and delete.
