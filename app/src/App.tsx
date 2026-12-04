@@ -5,6 +5,8 @@ type Expense = {
   description: string;
   amount: number;
   paidBy: string;
+  splitMode: "equal" | "custom";
+  shares: Record<string, number>;
   createdAt: string;
 };
 
@@ -26,7 +28,14 @@ function loadGroups(): Group[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.map((g) => ({
       ...g,
-      expenses: Array.isArray(g.expenses) ? g.expenses : [],
+      expenses: Array.isArray(g.expenses)
+        ? g.expenses.map((e: Partial<Expense>) => ({
+            ...e,
+            splitMode: e.splitMode === "custom" ? "custom" : "equal",
+            shares:
+              e.shares && typeof e.shares === "object" ? e.shares : {},
+          }))
+        : [],
     }));
   } catch {
     return [];
@@ -48,6 +57,10 @@ export default function App() {
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expensePaidBy, setExpensePaidBy] = useState("");
   const [expenseError, setExpenseError] = useState("");
+  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
+  const [customShares, setCustomShares] = useState<Record<string, string>>(
+    {},
+  );
 
   useEffect(() => {
     setGroups(loadGroups());
@@ -102,6 +115,39 @@ export default function App() {
 
   const openGroup = groups.find((g) => g.id === openGroupId) || null;
 
+  function pickSplitMode(mode: "equal" | "custom") {
+    setSplitMode(mode);
+    if (mode === "custom" && openGroup) {
+      const amount = Number(expenseAmount);
+      const next: Record<string, string> = {};
+      const count = openGroup.members.length;
+      if (expenseAmount && !Number.isNaN(amount) && amount > 0 && count > 0) {
+        const each = Math.round((amount / count) * 100) / 100;
+        let assigned = 0;
+        openGroup.members.forEach((m, i) => {
+          if (i === count - 1) {
+            next[m] = (Math.round((amount - assigned) * 100) / 100).toFixed(2);
+          } else {
+            next[m] = each.toFixed(2);
+            assigned += each;
+          }
+        });
+      } else {
+        openGroup.members.forEach((m) => {
+          next[m] = "";
+        });
+      }
+      setCustomShares(next);
+    }
+  }
+
+  function customSharesTotal(): number {
+    return Object.values(customShares).reduce(
+      (sum, v) => sum + (Number(v) || 0),
+      0,
+    );
+  }
+
   function addExpense() {
     if (!openGroup) return;
     const amount = Number(expenseAmount);
@@ -117,11 +163,36 @@ export default function App() {
       setExpenseError("Pick who paid.");
       return;
     }
+    let shares: Record<string, number> = {};
+    if (splitMode === "custom") {
+      for (const m of openGroup.members) {
+        const raw = customShares[m];
+        const value = Number(raw);
+        if (raw === undefined || raw === "" || Number.isNaN(value)) {
+          setExpenseError(`Type a share amount for ${m}.`);
+          return;
+        }
+        if (value < 0) {
+          setExpenseError("Shares cannot be less than 0.");
+          return;
+        }
+        shares[m] = Math.round(value * 100) / 100;
+      }
+      const total = Object.values(shares).reduce((sum, v) => sum + v, 0);
+      if (Math.abs(total - amount) > 0.01) {
+        setExpenseError(
+          `Shares add up to ${money(total)}, but the amount is ${money(amount)}. Fix the shares so they add up to the amount.`,
+        );
+        return;
+      }
+    }
     const expense: Expense = {
       id: Date.now().toString(),
       description: expenseDesc.trim(),
       amount,
       paidBy: expensePaidBy,
+      splitMode,
+      shares,
       createdAt: new Date().toLocaleDateString(),
     };
     const next = groups.map((g) =>
@@ -133,6 +204,8 @@ export default function App() {
     setExpenseDesc("");
     setExpenseAmount("");
     setExpensePaidBy("");
+    setSplitMode("equal");
+    setCustomShares({});
     setExpenseError("");
   }
 
@@ -167,8 +240,8 @@ export default function App() {
             Add an expense
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            The amount is split equally between all{" "}
-            {openGroup.members.length} members.
+            Split it equally between all {openGroup.members.length} members,
+            or pick Custom to set each person&apos;s share.
           </p>
 
           <label
@@ -222,6 +295,77 @@ export default function App() {
             ))}
           </select>
 
+          <fieldset className="mt-4">
+            <legend className="text-sm font-medium text-slate-700">
+              How to split
+            </legend>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                aria-pressed={splitMode === "equal"}
+                className={`rounded-md border px-4 py-2 text-sm font-medium ${
+                  splitMode === "equal"
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-slate-300 bg-white text-slate-700"
+                }`}
+                onClick={() => pickSplitMode("equal")}
+              >
+                Equal
+              </button>
+              <button
+                type="button"
+                aria-pressed={splitMode === "custom"}
+                className={`rounded-md border px-4 py-2 text-sm font-medium ${
+                  splitMode === "custom"
+                    ? "border-blue-600 bg-blue-600 text-white"
+                    : "border-slate-300 bg-white text-slate-700"
+                }`}
+                onClick={() => pickSplitMode("custom")}
+              >
+                Custom
+              </button>
+            </div>
+          </fieldset>
+
+          {splitMode === "custom" && (
+            <div className="mt-4">
+              <p className="text-sm font-medium text-slate-700">
+                Each person&apos;s share
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Shares add up to {money(customSharesTotal())}
+                {expenseAmount && !Number.isNaN(Number(expenseAmount))
+                  ? ` of ${money(Number(expenseAmount))}`
+                  : ""}
+                . They must add up to the full amount.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {openGroup.members.map((m) => (
+                  <li key={m}>
+                    <label
+                      className="block text-sm text-slate-700"
+                      htmlFor={`share-${m}`}
+                    >
+                      {m}
+                    </label>
+                    <input
+                      id={`share-${m}`}
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      placeholder="0"
+                      value={customShares[m] ?? ""}
+                      onChange={(e) =>
+                        setCustomShares({ ...customShares, [m]: e.target.value })
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {expenseError && (
             <p className="mt-3 text-sm text-red-700" role="alert">
               {expenseError}
@@ -261,10 +405,19 @@ export default function App() {
                   <p className="mt-1 text-sm text-slate-600">
                     Paid by {e.paidBy} on {e.createdAt}
                   </p>
-                  <p className="mt-1 text-sm text-slate-700">
-                    {money(shareEach(e.amount))} each, split between{" "}
-                    {openGroup.members.length} members
-                  </p>
+                  {e.splitMode === "custom" ? (
+                    <p className="mt-1 text-sm text-slate-700">
+                      Custom split:{" "}
+                      {openGroup.members
+                        .map((m) => `${m} ${money(e.shares[m] ?? 0)}`)
+                        .join(", ")}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-700">
+                      {money(shareEach(e.amount))} each, split between{" "}
+                      {openGroup.members.length} members
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -279,7 +432,8 @@ export default function App() {
       <header>
         <h1 className="text-3xl font-bold text-slate-900">SplitMate</h1>
         <p className="mt-1 text-slate-600">
-          Make a group, add the people in it, and split expenses equally.
+          Make a group, add the people in it, and split expenses equally
+          or set each person&apos;s share.
         </p>
       </header>
 
