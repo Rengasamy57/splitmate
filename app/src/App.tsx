@@ -213,6 +213,20 @@ export default function App() {
     const total = openGroup.expenses.reduce((sum, e) => sum + e.amount, 0);
     const shareEach = (amount: number) =>
       amount / openGroup.members.length;
+    const totals = openGroup.members.map((m) => {
+      const paid = openGroup.expenses
+        .filter((e) => e.paidBy === m)
+        .reduce((sum, e) => sum + e.amount, 0);
+      const share = openGroup.expenses.reduce(
+        (sum, e) =>
+          sum +
+          (e.splitMode === "custom"
+            ? (e.shares[m] ?? 0)
+            : e.amount / openGroup.members.length),
+        0,
+      );
+      return { member: m, paid, share, balance: paid - share };
+    });
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-6">
         <button
@@ -379,6 +393,38 @@ export default function App() {
           >
             Add expense
           </button>
+        </section>
+
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Totals per person
+          </h2>
+          {openGroup.expenses.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+              No expenses yet, so there is nothing to total up.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-3">
+              {totals.map((t) => (
+                <li
+                  key={t.member}
+                  className="rounded-lg border border-slate-200 bg-white p-4"
+                >
+                  <h3 className="font-semibold text-slate-900">{t.member}</h3>
+                  <p className="mt-1 text-sm text-slate-700">
+                    Paid {money(t.paid)} · Share {money(t.share)}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-700">
+                    {Math.abs(t.balance) < 0.01
+                      ? "Settled up."
+                      : t.balance > 0
+                        ? `Gets back ${money(t.balance)}`
+                        : `Owes ${money(Math.abs(t.balance))}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="mt-6">
