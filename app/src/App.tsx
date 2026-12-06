@@ -227,6 +227,32 @@ export default function App() {
       );
       return { member: m, paid, share, balance: paid - share };
     });
+    const settlements = (() => {
+      type Owed = { name: string; amount: number };
+      const round2 = (n: number) => Math.round(n * 100) / 100;
+      const debtors: Owed[] = totals
+        .filter((t) => t.balance < -0.01)
+        .map((t) => ({ name: t.member, amount: round2(-t.balance) }))
+        .sort((a, b) => b.amount - a.amount);
+      const creditors: Owed[] = totals
+        .filter((t) => t.balance > 0.01)
+        .map((t) => ({ name: t.member, amount: round2(t.balance) }))
+        .sort((a, b) => b.amount - a.amount);
+      const result: { from: string; to: string; amount: number }[] = [];
+      let i = 0;
+      let j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const amount = round2(
+          Math.min(debtors[i].amount, creditors[j].amount),
+        );
+        result.push({ from: debtors[i].name, to: creditors[j].name, amount });
+        debtors[i].amount = round2(debtors[i].amount - amount);
+        creditors[j].amount = round2(creditors[j].amount - amount);
+        if (debtors[i].amount < 0.01) i += 1;
+        if (creditors[j].amount < 0.01) j += 1;
+      }
+      return result;
+    })();
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-6">
         <button
@@ -424,6 +450,41 @@ export default function App() {
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Who owes whom
+          </h2>
+          {openGroup.expenses.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+              No expenses yet, so there is nothing to settle.
+            </p>
+          ) : settlements.length === 0 ? (
+            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+              Everyone is settled up. No payments needed.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-slate-600">
+                {settlements.length}{" "}
+                {settlements.length === 1 ? "payment" : "payments"} to settle
+                up. After these, everyone is even.
+              </p>
+              <ul className="mt-3 space-y-3">
+                {settlements.map((s, index) => (
+                  <li
+                    key={`${s.from}-${s.to}-${index}`}
+                    className="rounded-lg border border-slate-200 bg-white p-4 text-slate-900"
+                  >
+                    <span className="font-semibold">{s.from}</span> pays{" "}
+                    <span className="font-semibold">{s.to}</span>{" "}
+                    <span className="font-semibold">{money(s.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
 
