@@ -2,7 +2,7 @@
 
 I am building this app to split shared expenses with friends and see who owes whom. It is a small React app that saves everything in the browser, so there is no login and no backend.
 
-Day 1 does one thing: create a group with a name and the people in it. Groups are saved in LocalStorage, so they stay after a refresh. Day 2 adds expenses: open a group, add an expense with a description, amount and who paid, and see it split equally between all members, with the expense list and total spent. Day 3 adds custom split: pick Equal or Custom when adding an expense, type each person's share, and the shares must add up to the total. Day 4 adds totals per person: for each member, how much they paid, how much their share is, and whether they get money back, owe money, or are settled up. Day 5 adds who owes whom: the fewest payments that settle the group up, for example "B pays A Rs 200".
+Day 1 does one thing: create a group with a name and the people in it. Groups are saved in LocalStorage, so they stay after a refresh. Day 2 adds expenses: open a group, add an expense with a description, amount and who paid, and see it split equally between all members, with the expense list and total spent. Day 3 adds custom split: pick Equal or Custom when adding an expense, type each person's share, and the shares must add up to the total. Day 4 adds totals per person: for each member, how much they paid, how much their share is, and whether they get money back, owe money, or are settled up. Day 5 adds who owes whom: the fewest payments that settle the group up, for example "B pays A Rs 200". Day 6 adds edit and delete for expenses: fix a wrong amount or payer, or remove an expense, and the totals and who-owes-whom update at once. Deleting asks first, so a wrong tap does not wipe an expense.
 
 ## How to run
 
@@ -33,7 +33,8 @@ React, Vite, TypeScript, Tailwind CSS, LocalStorage.
 - Custom split: choose Equal or Custom per expense, type each person's share, and the shares must add up to the total before it saves
 - Totals per person: each member's total paid, total share, and whether they get money back, owe money, or are settled up
 - Who owes whom: the fewest payments that settle the group up, worked out from the per-person balances, with a settled-up message when no payments are needed
+- Edit and delete expenses: change the description, amount, payer or shares of an expense, or delete it after a confirm step, and totals and who-owes-whom update at once
 
 ## What comes next
 
-Day 6: edit and delete expenses. Then screens, responsive check and settlement tests.
+Day 6: edit and delete expenses — done. Next: screens, responsive check and settlement tests.
