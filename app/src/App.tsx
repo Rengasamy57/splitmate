@@ -61,6 +61,9 @@ export default function App() {
   const [customShares, setCustomShares] = useState<Record<string, string>>(
     {},
   );
+  const [editingExpenseId, setEditingExpenseId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     setGroups(loadGroups());
@@ -148,7 +151,7 @@ export default function App() {
     );
   }
 
-  function addExpense() {
+  function saveExpense() {
     if (!openGroup) return;
     const amount = Number(expenseAmount);
     if (!expenseDesc.trim()) {
@@ -186,27 +189,94 @@ export default function App() {
         return;
       }
     }
-    const expense: Expense = {
-      id: Date.now().toString(),
-      description: expenseDesc.trim(),
-      amount,
-      paidBy: expensePaidBy,
-      splitMode,
-      shares,
-      createdAt: new Date().toLocaleDateString(),
-    };
-    const next = groups.map((g) =>
-      g.id === openGroup.id
-        ? { ...g, expenses: [expense, ...g.expenses] }
-        : g,
-    );
+    const next = groups.map((g) => {
+      if (g.id !== openGroup.id) return g;
+      if (editingExpenseId) {
+        return {
+          ...g,
+          expenses: g.expenses.map((e) =>
+            e.id === editingExpenseId
+              ? {
+                  ...e,
+                  description: expenseDesc.trim(),
+                  amount,
+                  paidBy: expensePaidBy,
+                  splitMode,
+                  shares,
+                }
+              : e,
+          ),
+        };
+      }
+      const expense: Expense = {
+        id: Date.now().toString(),
+        description: expenseDesc.trim(),
+        amount,
+        paidBy: expensePaidBy,
+        splitMode,
+        shares,
+        createdAt: new Date().toLocaleDateString(),
+      };
+      return { ...g, expenses: [expense, ...g.expenses] };
+    });
     saveGroups(next);
     setExpenseDesc("");
     setExpenseAmount("");
     setExpensePaidBy("");
     setSplitMode("equal");
     setCustomShares({});
+    setEditingExpenseId(null);
     setExpenseError("");
+  }
+
+  function startEditExpense(expense: Expense) {
+    if (!openGroup) return;
+    setEditingExpenseId(expense.id);
+    setExpenseDesc(expense.description);
+    setExpenseAmount(String(expense.amount));
+    setExpensePaidBy(expense.paidBy);
+    setSplitMode(expense.splitMode);
+    if (expense.splitMode === "custom") {
+      const next: Record<string, string> = {};
+      openGroup.members.forEach((m) => {
+        next[m] = (expense.shares[m] ?? 0).toFixed(2);
+      });
+      setCustomShares(next);
+    } else {
+      setCustomShares({});
+    }
+    setExpenseError("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    setEditingExpenseId(null);
+    setExpenseDesc("");
+    setExpenseAmount("");
+    setExpensePaidBy("");
+    setSplitMode("equal");
+    setCustomShares({});
+    setExpenseError("");
+  }
+
+  function deleteExpense(expense: Expense) {
+    if (!openGroup) return;
+    if (
+      !window.confirm(
+        `Delete "${expense.description}" (${money(expense.amount)})? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    const next = groups.map((g) =>
+      g.id === openGroup.id
+        ? { ...g, expenses: g.expenses.filter((e) => e.id !== expense.id) }
+        : g,
+    );
+    saveGroups(next);
+    if (editingExpenseId === expense.id) {
+      cancelEdit();
+    }
   }
 
   if (openGroup) {
@@ -277,7 +347,7 @@ export default function App() {
 
         <section className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
           <h2 className="text-lg font-semibold text-slate-900">
-            Add an expense
+            {editingExpenseId ? "Edit expense" : "Add an expense"}
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Split it equally between all {openGroup.members.length} members,
@@ -415,10 +485,19 @@ export default function App() {
           <button
             type="button"
             className="mt-4 w-full rounded-md bg-blue-600 px-4 py-2 font-medium text-white"
-            onClick={addExpense}
+            onClick={saveExpense}
           >
-            Add expense
+            {editingExpenseId ? "Save changes" : "Add expense"}
           </button>
+          {editingExpenseId && (
+            <button
+              type="button"
+              className="mt-2 w-full rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700"
+              onClick={cancelEdit}
+            >
+              Cancel edit
+            </button>
+          )}
         </section>
 
         <section className="mt-6">
@@ -525,6 +604,22 @@ export default function App() {
                       {openGroup.members.length} members
                     </p>
                   )}
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+                      onClick={() => startEditExpense(e)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700"
+                      onClick={() => deleteExpense(e)}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
