@@ -20,25 +20,30 @@ type Group = {
 
 const STORAGE_KEY = "splitmate-groups-v1";
 
-function loadGroups(): Group[] {
+type Screen = "groups" | "detail" | "summary";
+
+function loadGroups(): { groups: Group[]; broken: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return { groups: [], broken: false };
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map((g) => ({
-      ...g,
-      expenses: Array.isArray(g.expenses)
-        ? g.expenses.map((e: Partial<Expense>) => ({
-            ...e,
-            splitMode: e.splitMode === "custom" ? "custom" : "equal",
-            shares:
-              e.shares && typeof e.shares === "object" ? e.shares : {},
-          }))
-        : [],
-    }));
+    if (!Array.isArray(parsed)) return { groups: [], broken: true };
+    return {
+      groups: parsed.map((g) => ({
+        ...g,
+        expenses: Array.isArray(g.expenses)
+          ? g.expenses.map((e: Partial<Expense>) => ({
+              ...e,
+              splitMode: e.splitMode === "custom" ? "custom" : "equal",
+              shares:
+                e.shares && typeof e.shares === "object" ? e.shares : {},
+            }))
+          : [],
+      })),
+      broken: false,
+    };
   } catch {
-    return [];
+    return { groups: [], broken: true };
   }
 }
 
@@ -53,6 +58,8 @@ export default function App() {
   const [members, setMembers] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
+  const [screen, setScreen] = useState<Screen>("groups");
+  const [storageError, setStorageError] = useState(false);
   const [expenseDesc, setExpenseDesc] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [expensePaidBy, setExpensePaidBy] = useState("");
@@ -66,8 +73,20 @@ export default function App() {
   );
 
   useEffect(() => {
-    setGroups(loadGroups());
+    const loaded = loadGroups();
+    setGroups(loaded.groups);
+    setStorageError(loaded.broken);
   }, []);
+
+  function openGroupDetail(group: Group) {
+    setOpenGroupId(group.id);
+    setScreen("detail");
+  }
+
+  function backToGroups() {
+    setOpenGroupId(null);
+    setScreen("groups");
+  }
 
   function saveGroups(next: Group[]) {
     setGroups(next);
@@ -279,6 +298,27 @@ export default function App() {
     }
   }
 
+  if (screen !== "groups" && !openGroup) {
+    return (
+      <main className="mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-3xl font-bold text-slate-900">
+          This group could not be found
+        </h1>
+        <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+          It may have been deleted, or the saved groups could not be read.
+          Your other groups are still on the groups screen.
+        </p>
+        <button
+          type="button"
+          className="mt-4 rounded-md bg-blue-600 px-4 py-2 font-medium text-white"
+          onClick={backToGroups}
+        >
+          Back to groups
+        </button>
+      </main>
+    );
+  }
+
   if (openGroup) {
     const total = openGroup.expenses.reduce((sum, e) => sum + e.amount, 0);
     const shareEach = (amount: number) =>
@@ -323,12 +363,126 @@ export default function App() {
       }
       return result;
     })();
+    if (screen === "summary") {
+      return (
+        <main className="mx-auto w-full max-w-2xl px-4 py-6">
+          <button
+            type="button"
+            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
+            onClick={() => setScreen("detail")}
+          >
+            Back to group
+          </button>
+
+          <header className="mt-4">
+            <h1 className="text-3xl font-bold text-slate-900">
+              {openGroup.name} summary
+            </h1>
+            <p className="mt-1 text-slate-600">
+              {openGroup.members.join(", ")}
+            </p>
+            <p className="mt-1 text-slate-600">
+              Total spent so far: {money(total)}
+            </p>
+          </header>
+
+          <section className="mt-6">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Totals per person
+            </h2>
+            {openGroup.expenses.length === 0 ? (
+              <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+                No expenses yet, so there is nothing to total up. Add an
+                expense on the group screen and the totals will show here.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-3">
+                {totals.map((t) => (
+                  <li
+                    key={t.member}
+                    className="rounded-lg border border-slate-200 bg-white p-4"
+                  >
+                    <h3 className="font-semibold text-slate-900">
+                      {t.member}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-700">
+                      Paid {money(t.paid)} · Share {money(t.share)}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-700">
+                      {Math.abs(t.balance) < 0.01
+                        ? "Settled up."
+                        : t.balance > 0
+                          ? `Gets back ${money(t.balance)}`
+                          : `Owes ${money(Math.abs(t.balance))}`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="mt-6">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Who owes whom
+            </h2>
+            {openGroup.expenses.length === 0 ? (
+              <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+                No expenses yet, so there is nothing to settle. Add an
+                expense on the group screen and the settlement will show
+                here.
+              </p>
+            ) : settlements.length === 0 ? (
+              <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
+                Everyone is settled up. No payments needed.
+              </p>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-slate-600">
+                  {settlements.length}{" "}
+                  {settlements.length === 1 ? "payment" : "payments"} to
+                  settle up. After these, everyone is even.
+                </p>
+                <ul className="mt-3 space-y-3">
+                  {settlements.map((s, index) => (
+                    <li
+                      key={`${s.from}-${s.to}-${index}`}
+                      className="rounded-lg border border-slate-200 bg-white p-4 text-slate-900"
+                    >
+                      <span className="font-semibold">{s.from}</span> pays{" "}
+                      <span className="font-semibold">{s.to}</span>{" "}
+                      <span className="font-semibold">{money(s.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          {openGroup.expenses.length === 0 && (
+            <button
+              type="button"
+              className="mt-6 w-full rounded-md bg-blue-600 px-4 py-2 font-medium text-white"
+              onClick={() => setScreen("detail")}
+            >
+              Add an expense
+            </button>
+          )}
+          <button
+            type="button"
+            className="mt-2 w-full rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700"
+            onClick={backToGroups}
+          >
+            Back to groups
+          </button>
+        </main>
+      );
+    }
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-6">
         <button
           type="button"
           className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
-          onClick={() => setOpenGroupId(null)}
+          onClick={backToGroups}
         >
           Back to groups
         </button>
@@ -343,6 +497,13 @@ export default function App() {
           <p className="mt-1 text-slate-600">
             Total spent so far: {money(total)}
           </p>
+          <button
+            type="button"
+            className="mt-3 rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white"
+            onClick={() => setScreen("summary")}
+          >
+            View summary
+          </button>
         </header>
 
         <section className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
@@ -501,73 +662,6 @@ export default function App() {
         </section>
 
         <section className="mt-6">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Totals per person
-          </h2>
-          {openGroup.expenses.length === 0 ? (
-            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
-              No expenses yet, so there is nothing to total up.
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-3">
-              {totals.map((t) => (
-                <li
-                  key={t.member}
-                  className="rounded-lg border border-slate-200 bg-white p-4"
-                >
-                  <h3 className="font-semibold text-slate-900">{t.member}</h3>
-                  <p className="mt-1 text-sm text-slate-700">
-                    Paid {money(t.paid)} · Share {money(t.share)}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-700">
-                    {Math.abs(t.balance) < 0.01
-                      ? "Settled up."
-                      : t.balance > 0
-                        ? `Gets back ${money(t.balance)}`
-                        : `Owes ${money(Math.abs(t.balance))}`}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="mt-6">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Who owes whom
-          </h2>
-          {openGroup.expenses.length === 0 ? (
-            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
-              No expenses yet, so there is nothing to settle.
-            </p>
-          ) : settlements.length === 0 ? (
-            <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
-              Everyone is settled up. No payments needed.
-            </p>
-          ) : (
-            <>
-              <p className="mt-2 text-sm text-slate-600">
-                {settlements.length}{" "}
-                {settlements.length === 1 ? "payment" : "payments"} to settle
-                up. After these, everyone is even.
-              </p>
-              <ul className="mt-3 space-y-3">
-                {settlements.map((s, index) => (
-                  <li
-                    key={`${s.from}-${s.to}-${index}`}
-                    className="rounded-lg border border-slate-200 bg-white p-4 text-slate-900"
-                  >
-                    <span className="font-semibold">{s.from}</span> pays{" "}
-                    <span className="font-semibold">{s.to}</span>{" "}
-                    <span className="font-semibold">{money(s.amount)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-
-        <section className="mt-6">
           <h2 className="text-lg font-semibold text-slate-900">Expenses</h2>
           {openGroup.expenses.length === 0 ? (
             <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
@@ -638,6 +732,13 @@ export default function App() {
           or set each person&apos;s share.
         </p>
       </header>
+
+      {storageError && (
+        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+          The saved groups could not be read, so the list is starting
+          empty. Create a group again to start fresh.
+        </p>
+      )}
 
       <section className="mt-6 rounded-lg border border-slate-200 bg-white p-4">
         <h2 className="text-lg font-semibold text-slate-900">
@@ -744,7 +845,7 @@ export default function App() {
                   <button
                     type="button"
                     className="mt-3 rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white"
-                    onClick={() => setOpenGroupId(g.id)}
+                    onClick={() => openGroupDetail(g)}
                   >
                     Open group
                   </button>
