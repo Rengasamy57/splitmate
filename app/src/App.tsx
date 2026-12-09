@@ -301,7 +301,7 @@ export default function App() {
   if (screen !== "groups" && !openGroup) {
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-6">
-        <h1 className="text-3xl font-bold text-slate-900">
+        <h1 className="break-words text-3xl font-bold text-slate-900">
           This group could not be found
         </h1>
         <p className="mt-2 rounded-lg border border-slate-200 bg-white p-4 text-slate-600">
@@ -375,10 +375,10 @@ export default function App() {
           </button>
 
           <header className="mt-4">
-            <h1 className="text-3xl font-bold text-slate-900">
+            <h1 className="break-words text-3xl font-bold text-slate-900">
               {openGroup.name} summary
             </h1>
-            <p className="mt-1 text-slate-600">
+            <p className="mt-1 break-words text-slate-600">
               {openGroup.members.join(", ")}
             </p>
             <p className="mt-1 text-slate-600">
@@ -402,7 +402,7 @@ export default function App() {
                     key={t.member}
                     className="rounded-lg border border-slate-200 bg-white p-4"
                   >
-                    <h3 className="font-semibold text-slate-900">
+                    <h3 className="break-words font-semibold text-slate-900">
                       {t.member}
                     </h3>
                     <p className="mt-1 text-sm text-slate-700">
@@ -446,7 +446,7 @@ export default function App() {
                   {settlements.map((s, index) => (
                     <li
                       key={`${s.from}-${s.to}-${index}`}
-                      className="rounded-lg border border-slate-200 bg-white p-4 text-slate-900"
+                      className="rounded-lg border border-slate-200 bg-white p-4 break-words text-slate-900"
                     >
                       <span className="font-semibold">{s.from}</span> pays{" "}
                       <span className="font-semibold">{s.to}</span>{" "}
@@ -488,10 +488,10 @@ export default function App() {
         </button>
 
         <header className="mt-4">
-          <h1 className="text-3xl font-bold text-slate-900">
+          <h1 className="break-words text-3xl font-bold text-slate-900">
             {openGroup.name}
           </h1>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 break-words text-slate-600">
             {openGroup.members.join(", ")}
           </p>
           <p className="mt-1 text-slate-600">
@@ -675,10 +675,10 @@ export default function App() {
                   className="rounded-lg border border-slate-200 bg-white p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-semibold text-slate-900">
+                    <h3 className="min-w-0 flex-1 break-words font-semibold text-slate-900">
                       {e.description}
                     </h3>
-                    <span className="font-semibold text-slate-900">
+                    <span className="shrink-0 font-semibold text-slate-900">
                       {money(e.amount)}
                     </span>
                   </div>
@@ -686,7 +686,7 @@ export default function App() {
                     Paid by {e.paidBy} on {e.createdAt}
                   </p>
                   {e.splitMode === "custom" ? (
-                    <p className="mt-1 text-sm text-slate-700">
+                    <p className="mt-1 break-words text-sm text-slate-700">
                       Custom split:{" "}
                       {openGroup.members
                         .map((m) => `${m} ${money(e.shares[m] ?? 0)}`)
@@ -763,7 +763,7 @@ export default function App() {
         <div className="mt-1 flex gap-2">
           <input
             id="member-name"
-            className="w-full rounded-md border border-slate-300 px-3 py-2"
+            className="w-full min-w-0 rounded-md border border-slate-300 px-3 py-2"
             type="text"
             placeholder="Ravi"
             value={memberName}
@@ -774,7 +774,7 @@ export default function App() {
           />
           <button
             type="button"
-            className="rounded-md bg-violet-600 px-4 py-2 font-medium text-white"
+            className="shrink-0 rounded-md bg-violet-600 px-4 py-2 font-medium text-white"
             onClick={addMember}
           >
             Add
@@ -792,7 +792,7 @@ export default function App() {
                 <button
                   type="button"
                   aria-label={`Remove ${m}`}
-                  className="rounded-full px-2 py-1 text-slate-600"
+                  className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 py-1 text-slate-600"
                   onClick={() => removeMember(m)}
                 >
                   x
@@ -832,11 +832,11 @@ export default function App() {
                   key={g.id}
                   className="rounded-lg border border-slate-200 bg-white p-4"
                 >
-                  <h3 className="font-semibold text-slate-900">{g.name}</h3>
+                  <h3 className="break-words font-semibold text-slate-900">{g.name}</h3>
                   <p className="mt-1 text-sm text-slate-600">
                     {g.members.length} members, {g.createdAt}
                   </p>
-                  <p className="mt-2 text-sm text-slate-700">
+                  <p className="mt-2 break-words text-sm text-slate-700">
                     {g.members.join(", ")}
                   </p>
                   <p className="mt-1 text-sm text-slate-700">
