@@ -323,43 +323,57 @@ export default function App() {
     const total = openGroup.expenses.reduce((sum, e) => sum + e.amount, 0);
     const shareEach = (amount: number) =>
       amount / openGroup.members.length;
-    const totals = openGroup.members.map((m) => {
+    const totals = openGroup.members.map((m, memberIndex) => {
       const paid = openGroup.expenses
         .filter((e) => e.paidBy === m)
         .reduce((sum, e) => sum + e.amount, 0);
-      const share = openGroup.expenses.reduce(
-        (sum, e) =>
-          sum +
-          (e.splitMode === "custom"
-            ? (e.shares[m] ?? 0)
-            : e.amount / openGroup.members.length),
-        0,
-      );
-      return { member: m, paid, share, balance: paid - share };
+      // Work in paise so shares always add up to the exact amount.
+      // An equal split of Rs 100 between 3 people is 33.34 + 33.33 + 33.33,
+      // not 33.33 each, or 1 paisa would be left unsettled.
+      const memberCount = openGroup.members.length;
+      const sharePaise = openGroup.expenses.reduce((sum, e) => {
+        if (e.splitMode === "custom") {
+          return sum + Math.round((e.shares[m] ?? 0) * 100);
+        }
+        const paise = Math.round(e.amount * 100);
+        const base = Math.floor(paise / memberCount);
+        const extra = paise % memberCount;
+        return (
+          sum + base + (memberIndex >= memberCount - extra ? 1 : 0)
+        );
+      }, 0);
+      const share = sharePaise / 100;
+      return {
+        member: m,
+        paid: Math.round(paid * 100) / 100,
+        share,
+        balance: Math.round((paid - share) * 100) / 100,
+      };
     });
     const settlements = (() => {
-      type Owed = { name: string; amount: number };
-      const round2 = (n: number) => Math.round(n * 100) / 100;
+      type Owed = { name: string; amount: number }; // amount in paise
       const debtors: Owed[] = totals
-        .filter((t) => t.balance < -0.01)
-        .map((t) => ({ name: t.member, amount: round2(-t.balance) }))
+        .filter((t) => Math.round(t.balance * 100) < 0)
+        .map((t) => ({ name: t.member, amount: -Math.round(t.balance * 100) }))
         .sort((a, b) => b.amount - a.amount);
       const creditors: Owed[] = totals
-        .filter((t) => t.balance > 0.01)
-        .map((t) => ({ name: t.member, amount: round2(t.balance) }))
+        .filter((t) => Math.round(t.balance * 100) > 0)
+        .map((t) => ({ name: t.member, amount: Math.round(t.balance * 100) }))
         .sort((a, b) => b.amount - a.amount);
       const result: { from: string; to: string; amount: number }[] = [];
       let i = 0;
       let j = 0;
       while (i < debtors.length && j < creditors.length) {
-        const amount = round2(
-          Math.min(debtors[i].amount, creditors[j].amount),
-        );
-        result.push({ from: debtors[i].name, to: creditors[j].name, amount });
-        debtors[i].amount = round2(debtors[i].amount - amount);
-        creditors[j].amount = round2(creditors[j].amount - amount);
-        if (debtors[i].amount < 0.01) i += 1;
-        if (creditors[j].amount < 0.01) j += 1;
+        const amount = Math.min(debtors[i].amount, creditors[j].amount);
+        result.push({
+          from: debtors[i].name,
+          to: creditors[j].name,
+          amount: amount / 100,
+        });
+        debtors[i].amount -= amount;
+        creditors[j].amount -= amount;
+        if (debtors[i].amount === 0) i += 1;
+        if (creditors[j].amount === 0) j += 1;
       }
       return result;
     })();
@@ -694,8 +708,10 @@ export default function App() {
                     </p>
                   ) : (
                     <p className="mt-1 text-sm text-slate-700">
-                      {money(shareEach(e.amount))} each, split between{" "}
-                      {openGroup.members.length} members
+                      {Math.round(e.amount * 100) % openGroup.members.length ===
+                      0
+                        ? `${money(shareEach(e.amount))} each, split between ${openGroup.members.length} members`
+                        : `Split equally between ${openGroup.members.length} members`}
                     </p>
                   )}
                   <div className="mt-3 flex gap-2">
